@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebOS V2.4</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
+        :root {
+            --bg-start: #1f4068;
+            --bg-end: #162447;
+            --text-color: #d1d5db;
+            --frosted-glass-bg: rgba(255, 255, 255, 0.15);
+            --window-content-bg: rgba(255, 255, 255, 0.05);
+            --taskbar-item-hover: rgba(255, 255, 255, 0.2);
+            --taskbar-item-active: rgba(255, 255, 255, 0.3);
+            --window-titlebar-bg: rgba(255, 255, 255, 0.1);
+            --wallpaper-start-color: #1a202c;
+            --wallpaper-end-color: #2d3748;
+        }
+
+        body.light-theme {
+            --bg-start: #f0f4f8;
+            --bg-end: #e2e8f0;
+            --text-color: #374151;
+            --frosted-glass-bg: rgba(255, 255, 255, 0.5);
+            --window-content-bg: rgba(255, 255, 255, 0.5);
+            --taskbar-item-hover: rgba(0, 0, 0, 0.05);
+            --taskbar-item-active: rgba(0, 0, 0, 0.1);
+            --window-titlebar-bg: rgba(0, 0, 0, 0.05);
+            --wallpaper-start-color: #e2e8f0;
+            --wallpaper-end-color: #f0f4f8;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            color: var(--text-color);
+            user-select: none;
+            transition: color 0.3s;
+        }
+
+        #wallpaper {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--wallpaper-start-color), var(--wallpaper-end-color));
+            transition: background 0.5s;
+        }
+
+        .frosted-glass {
+            background: var(--frosted-glass-bg);
+            backdrop-filter: blur(12px) saturate(180%);
+            -webkit-backdrop-filter: blur(12px) saturate(180%);
+            border-radius: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: var(--text-color);
+        }
+
+        .window {
+            position: fixed;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .window-maximized {
+            width: calc(100vw - 16px) !important;
+            height: calc(100vh - 72px) !important;
+            top: 8px !important;
+            left: 8px !important;
+            transform: none !important;
+            border-radius: 1rem;
+        }
+
+        .taskbar-item.active {
+            background-color: var(--taskbar-item-active);
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .slide-in {
+            animation: slideIn 0.5s ease-in-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .window-content {
+            background: var(--window-content-bg);
+            height: calc(100% - 48px);
+            overflow: auto;
+            border-bottom-left-radius: 1.5rem;
+            border-bottom-right-radius: 1.5rem;
+        }
+
+        .window-title-bar {
+            background: var(--window-titlebar-bg);
+        }
+
+        .light-theme .window-title-bar {
+            background: rgba(0, 0, 0, 0.05);
+        }
+
+        input, textarea, select {
+            background: var(--window-titlebar-bg);
+            color: var(--text-color);
+        }
+
+        .light-theme input, .light-theme textarea, .light-theme select {
+            background: rgba(0, 0, 0, 0.05);
+            color: #1f2937;
+        }
+
+        .desktop-icon {
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .desktop-icon:hover {
+            transform: translateY(-5px);
+        }
+    </style>
+</head>
+<body>
+    <div id="wallpaper"></div>
+
+    <!-- Desktop UI -->
+    <div id="desktop-ui" class="w-full h-screen relative">
+        <!-- Widgets -->
+        <div class="absolute left-6 top-6 max-w-xs space-y-3">
+            <div class="frosted-glass p-3 rounded-2xl shadow-2xl w-72">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-xs opacity-70" data-translate-key="welcome">Chào mừng</div>
+                        <div class="text-lg font-semibold text-white">WebOS Demo</div>
+                    </div>
+                    <div class="text-sm opacity-80 flex items-center gap-2">
+                        <i class="fa-regular fa-clock"></i> <span id="clock"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notifications -->
+        <div id="notifications" class="absolute top-4 right-4 space-y-2 z-[1000]"></div>
+
+        <!-- Desktop icons -->
+        <div id="desktop-icons" class="absolute left-12 top-28 grid sm:grid-cols-2 grid-cols-1 gap-3 text-white"></div>
+
+        <!-- Windows Container -->
+        <div id="windows-container"></div>
+
+        <!-- Taskbar -->
+        <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between z-50">
+            <div class="flex items-center gap-3">
+                <div id="start-button" class="p-2 rounded-2xl frosted-glass shadow cursor-pointer hover:bg-white/40 transition">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </div>
+                <div class="hidden sm:flex items-center gap-2 px-3 py-2 rounded-2xl frosted-glass shadow">
+                    <div class="text-sm font-semibold" data-translate-key="os_name">WebOS</div>
+                    <div class="text-xs opacity-70">v2.4</div>
+                </div>
+            </div>
+
+            <div id="taskbar-apps" class="flex items-center gap-3"></div>
+
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2 px-3 py-2 rounded-2xl frosted-glass shadow text-sm">
+                    <i class="fa-solid fa-wifi"></i>
+                    <i class="fa-solid fa-battery-full"></i>
+                    <div class="ml-2 font-medium" id="taskbar-time"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Start Menu -->
+        <div id="start-menu" class="absolute bottom-20 left-6 w-80 p-4 rounded-2xl frosted-glass shadow-2xl hidden z-[1000]">
+            <div class="relative mb-4">
+                <input
+                    type="text"
+                    id="search-input"
+                    placeholder="Tìm kiếm ứng dụng..."
+                    class="w-full rounded-full pl-10 pr-4 py-2 bg-white/10 text-white placeholder:text-gray-400 focus:outline-none"
+                    data-translate-placeholder-key="search_placeholder"
+                />
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+            <div id="start-menu-apps" class="grid grid-cols-3 gap-3"></div>
+        </div>
+    </div>
+
+    <script>
+        // Từ điển dịch thuật
+        const translations = {
+            'en': {
+                'welcome': 'Welcome',
+                'os_name': 'WebOS',
+                'search_placeholder': 'Search apps...',
+                'app_terminal': 'Terminal',
+                'app_files': 'Files',
+                'app_browser': 'Browser',
+                'app_settings': 'Settings',
+                'app_todo': 'Todo List',
+                'app_notes': 'Notes',
+                'app_calculator': 'Calculator',
+                'app_snake': 'Snake Game',
+                'settings_theme': 'Theme',
+                'settings_theme_desc': 'Light / Dark',
+                'settings_theme_dark': 'Dark',
+                'settings_theme_light': 'Light',
+                'settings_language': 'Language',
+                'settings_shortcuts': 'Keyboard Shortcuts',
+                'settings_shortcuts_close': 'Close window',
+                'settings_shortcuts_key_esc': 'Esc or Ctrl + W',
+                'settings_shortcuts_minimize': 'Minimize window',
+                'settings_shortcuts_key_tab': 'Tab',
+                'settings_shortcuts_maximize': 'Maximize/Restore window',
+                'settings_shortcuts_key_doubleclick': 'Double-click title bar',
+                'settings_shortcuts_maximize_key': 'Maximize/Restore window',
+                'settings_shortcuts_key_m': 'M',
+                'settings_shortcuts_fullscreen': 'Toggle Fullscreen',
+                'settings_shortcuts_key_f': 'F',
+                'settings_shortcuts_open_app': 'Open app',
+                'settings_shortcuts_key_dblclick_icon': 'Double-click icon',
+                'settings_wallpaper': 'Wallpaper',
+                'settings_wallpaper_desc': 'Choose a solid color or gradient',
+                'settings_gradient_start': 'Gradient Start Color',
+                'settings_gradient_end': 'Gradient End Color',
+                'settings_apply_gradient': 'Apply Gradient',
+                'terminal_placeholder': 'Type a command...',
+                'terminal_help': 'Type \'help\' for a list of commands.',
+                'terminal_welcome': 'WebOS Terminal [Version 2.4]\nType \'help\' for a list of commands.',
+                'terminal_cmd_help_desc': 'Available commands:\n- help: Show available commands\n- date: Show current date and time\n- clear: Clear the screen\n- whoami: Show current user\n- ls or dir: List files and folders\n- echo <text>: Print text',
+                'terminal_cmd_date_desc': 'Showing current date and time...',
+                'terminal_cmd_clear_desc': 'Screen cleared.',
+                'terminal_cmd_notfound': 'Command not found: ',
+                'terminal_cmd_ls_desc': 'Listing virtual files and folders...',
+                'terminal_cmd_whoami_desc': 'Showing current user...',
+                'terminal_cmd_echo_desc': 'Printing text...',
+                'notes_placeholder': 'Start writing your notes here...',
+                'calc_display_placeholder': '0',
+                'browser_placeholder': 'https://webos.demo',
+                'browser_go': 'Go',
+                'browser_content_default': 'Welcome to the WebOS web browser.',
+                'todo_add_placeholder': 'Add a new task...',
+                'todo_add_button': 'Add Task',
+                'todo_placeholder': 'No tasks yet. Add one above!',
+                'notification_title': 'Notification',
+                'notification_from_app': 'from',
+                'app_browser_title': 'Browser',
+                'app_files_title': 'Files',
+                'app_terminal_title': 'Terminal',
+                'app_notes_title': 'Notes',
+                'app_calculator_title': 'Calculator',
+                'app_settings_title': 'Settings',
+                'app_todo_title': 'Todo List',
+                'app_image_title': 'Image Viewer',
+                'app_music_player_title': 'Music Player',
+                'app_video_player_title': 'Video Player',
+                'app_snake_title': 'Snake Game',
+                'snake_game_over': 'Game Over!',
+                'snake_score': 'Score: ',
+                'snake_start_info': 'Press any arrow key to start',
+                'snake_game_name': 'Snake',
+            },
+            'vi': {
+                'welcome': 'Chào mừng',
+                'os_name': 'WebOS',
+                'search_placeholder': 'Tìm kiếm ứng dụng...',
+                'app_terminal': 'Terminal',
+                'app_files': 'Tệp',
+                'app_browser': 'Trình duyệt',
+                'app_settings': 'Cài đặt',
+                'app_todo': 'Việc cần làm',
+                'app_notes': 'Ghi chú',
+                'app_calculator': 'Máy tính',
+                'app_snake': 'Game Rắn',
+                'settings_theme': 'Chủ đề',
+                'settings_theme_desc': 'Sáng / Tối',
+                'settings_theme_dark': 'Tối',
+                'settings_theme_light': 'Sáng',
+                'settings_language': 'Ngôn ngữ',
+                'settings_shortcuts': 'Phím tắt',
+                'settings_shortcuts_close': 'Đóng cửa sổ',
+                'settings_shortcuts_key_esc': 'Esc hoặc Ctrl + W',
+                'settings_shortcuts_minimize': 'Thu nhỏ cửa sổ',
+                'settings_shortcuts_key_tab': 'Tab',
+                'settings_shortcuts_maximize': 'Phóng to/Thu nhỏ cửa sổ',
+                'settings_shortcuts_key_doubleclick': 'Click đúp vào thanh tiêu đề',
+                'settings_shortcuts_maximize_key': 'Phóng to/Thu nhỏ cửa sổ',
+                'settings_shortcuts_key_m': 'M',
+                'settings_shortcuts_fullscreen': 'Chế độ toàn màn hình',
+                'settings_shortcuts_key_f': 'F',
+                'settings_shortcuts_open_app': 'Mở ứng dụng',
+                'settings_shortcuts_key_dblclick_icon': 'Click đúp vào icon',
+                'settings_wallpaper': 'Hình nền',
+                'settings_wallpaper_desc': 'Chọn một màu hoặc gradient',
+                'settings_gradient_start': 'Màu bắt đầu gradient',
+                'settings_gradient_end': 'Màu kết thúc gradient',
+                'settings_apply_gradient': 'Áp dụng Gradient',
+                'terminal_placeholder': 'Nhập lệnh...',
+                'terminal_help': 'Nhập \'help\' để xem các lệnh.',
+                'terminal_welcome': 'WebOS Terminal [Phiên bản 2.4]\nĐang gõ... dùng \'help\' để xem các lệnh.',
+                'terminal_cmd_help_desc': 'Các lệnh khả dụng:\n- help: Hiển thị các lệnh\n- date: Hiển thị ngày và giờ hiện tại\n- clear: Xóa màn hình\n- whoami: Hiển thị người dùng hiện tại\n- ls hoặc dir: Liệt kê các tệp và thư mục\n- echo <text>: In ra văn bản',
+                'terminal_cmd_date_desc': 'Đang hiển thị ngày và giờ...',
+                'terminal_cmd_clear_desc': 'Màn hình đã được xóa.',
+                'terminal_cmd_notfound': 'Lệnh không tồn tại: ',
+                'terminal_cmd_ls_desc': 'Đang liệt kê các tệp và thư mục ảo...',
+                'terminal_cmd_whoami_desc': 'Đang hiển thị người dùng hiện tại...',
+                'terminal_cmd_echo_desc': 'Đang in văn bản...',
+                'notes_placeholder': 'Viết ghi chú của bạn ở đây...',
+                'calc_display_placeholder': '0',
+                'browser_placeholder': 'https://webos.demo',
+                'browser_go': 'Tới',
+                'browser_content_default': 'Chào mừng đến với trình duyệt giả lập WebOS.',
+                'todo_add_placeholder': 'Thêm một việc mới...',
+                'todo_add_button': 'Thêm',
+                'todo_placeholder': 'Chưa có việc nào. Thêm một việc ở trên nhé!',
+                'notification_title': 'Thông báo',
+                'notification_from_app': 'từ',
+                'app_browser_title': 'Trình duyệt',
+                'app_files_title': 'Tệp',
+                'app_terminal_title': 'Terminal',
+                'app_notes_title': 'Ghi chú',
+                'app_calculator_title': 'Máy tính',
+                'app_settings_title': 'Cài đặt',
+                'app_todo_title': 'Việc cần làm',
+                'app_image_title': 'Trình xem ảnh',
+                'app_music_player_title': 'Nghe nhạc',
+                'app_video_player_title': 'Xem video',
+                'app_snake_title': 'Game Rắn',
+                'snake_game_over': 'Hết game rồi bạn ơi!',
+                'snake_score': 'Điểm số: ',
+                'snake_start_info': 'Nhấn phím mũi tên bất kỳ để bắt đầu',
+                'snake_game_name': 'Rắn săn mồi',
+            }
+        };
+
+        let currentLanguage = localStorage.getItem('language') || 'vi';
+
+        // Dữ liệu ứng dụng với các bản dịch
+        const appData = [
+            { name: "Terminal", icon: "fa-solid fa-terminal" },
+            { name: "Files", icon: "fa-solid fa-folder" },
+            { name: "Browser", icon: "fa-solid fa-globe" },
+            { name: "Settings", icon: "fa-solid fa-gear" },
+            { name: "Todo", icon: "fa-solid fa-list-check" },
+            { name: "Notes", icon: "fa-solid fa-note-sticky" },
+            { name: "Calculator", icon: "fa-solid fa-calculator" },
+            { name: "Snake", icon: "fa-solid fa-gamepad" },
+        ];
+
+        // Trạng thái toàn cục và các phần tử DOM
+        let windows = [];
+        let zOrder = [];
+        let winIdCounter = 1;
+        let activeWindowId = null;
+        const desktopUI = document.getElementById('desktop-ui');
+        const desktopIcons = document.getElementById('desktop-icons');
+        const windowsContainer = document.getElementById('windows-container');
+        const taskbarApps = document.getElementById('taskbar-apps');
+        const startButton = document.getElementById('start-button');
+        const startMenu = document.getElementById('start-menu');
+        const startMenuApps = document.getElementById('start-menu-apps');
+        const notificationsContainer = document.getElementById('notifications');
+        const body = document.body;
+
+        // Hàm dịch văn bản
+        function t(key) {
+            return translations[currentLanguage][key] || key;
+        }
+
+        function translateUI() {
+            document.querySelectorAll('[data-translate-key]').forEach(el => {
+                el.textContent = t(el.dataset.translateKey);
+            });
+            document.querySelectorAll('[data-translate-placeholder-key]').forEach(el => {
+                el.placeholder = t(el.dataset.translatePlaceholderKey);
+            });
+            // Cập nhật tiêu đề ứng dụng
+            windows.forEach(win => {
+                const titleEl = win.element.querySelector('[data-title-text]');
+                if (titleEl) {
+                    titleEl.textContent = t(`app_${win.type.toLowerCase()}_title`);
+                }
+            });
+            renderDesktopIcons();
+            renderStartMenuApps();
+        }
+
+        // Cập nhật đồng hồ trên taskbar
+        function startClock() {
+            function updateClock() {
+                const now = new Date();
+                document.getElementById('clock').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                document.getElementById('taskbar-time').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            }
+            setInterval(updateClock, 1000);
+            updateClock();
+        }
+
+        // Tạo icon trên màn hình
+        function renderDesktopIcons() {
+            desktopIcons.innerHTML = '';
+            appData.forEach(app => {
+                const icon = document.createElement('div');
+                icon.className = 'w-20 cursor-pointer text-center desktop-icon';
+                icon.innerHTML = `
+                    <div class="w-12 h-12 mx-auto rounded-2xl frosted-glass flex items-center justify-center shadow-lg p-1 hover:scale-105 transition">
+                        <i class="${app.icon} text-xl"></i>
+                    </div>
+                    <div class="text-[10px] mt-1 text-center opacity-90">${t(`app_${app.name.toLowerCase()}_title`)}</div>
+                `;
+                icon.ondblclick = () => openApp(app.name);
+                desktopIcons.appendChild(icon);
+            });
+            renderStartMenuApps();
+        }
+
+        // Tạo icon trong menu Start
+        function renderStartMenuApps() {
+            startMenuApps.innerHTML = '';
+            appData.forEach(app => {
+                const button = document.createElement('button');
+                button.className = 'p-3 rounded-md frosted-glass flex flex-col items-center gap-2 hover:bg-white/20 transition';
+                button.dataset.appName = t(`app_${app.name.toLowerCase()}_title`).toLowerCase();
+                button.innerHTML = `
+                    <i class="${app.icon} text-2xl"></i>
+                    <span>${t(`app_${app.name.toLowerCase()}_title`)}</span>
+                `;
+                button.onclick = () => {
+                    openApp(app.name);
+                    startMenu.classList.add('hidden');
+                };
+                startMenuApps.appendChild(button);
+            });
+        }
+
+        // Lọc ứng dụng trong Start Menu
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            const appButtons = startMenuApps.querySelectorAll('button');
+            appButtons.forEach(button => {
+                const appName = button.dataset.appName;
+                if (appName.includes(query)) {
+                    button.classList.remove('hidden');
+                } else {
+                    button.classList.add('hidden');
+                }
+            });
+        });
+
+        // Xử lý nút Start
+        startButton.onclick = (e) => {
+            e.stopPropagation();
+            startMenu.classList.toggle('hidden');
+        };
+
+        document.addEventListener('click', (e) => {
+            if (!startMenu.contains(e.target) && e.target !== startButton) {
+                startMenu.classList.add('hidden');
+            }
+        });
+
+        // Tạo cửa sổ mới
+        function openApp(type) {
+            const existingWin = windows.find(w => w.type === type);
+            if (existingWin) {
+                focusWindow(existingWin.id);
+                return;
+            }
+
+            const title = t(`app_${type.toLowerCase()}_title`);
+            const newWindowId = `win-${winIdCounter++}`;
+            const newWindow = document.createElement('div');
+            newWindow.className = 'window frosted-glass fade-in';
+            newWindow.id = newWindowId;
+            newWindow.style.zIndex = windows.length + 100;
+            newWindow.style.width = '600px';
+            newWindow.style.height = '400px';
+
+            newWindow.innerHTML = `
+                <div class="window-title-bar flex items-center justify-between px-3 py-2 cursor-move rounded-t-2xl">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid ${appData.find(a => a.name === type).icon}"></i>
+                        <div class="ml-2 font-medium" data-title-text>${title}</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button class="minimize p-1 rounded-full w-6 h-6 flex items-center justify-center hover:bg-white/30"><i class="fa-solid fa-minus text-sm"></i></button>
+                        <button class="maximize p-1 rounded-full w-6 h-6 flex items-center justify-center hover:bg-white/30"><i class="fa-solid fa-maximize text-sm"></i></button>
+                        <button class="close p-1 rounded-full w-6 h-6 flex items-center justify-center hover:bg-red-500/50"><i class="fa-solid fa-xmark text-sm"></i></button>
+                    </div>
+                </div>
+                <div class="window-content rounded-b-2xl"></div>
+            `;
+
+            windowsContainer.appendChild(newWindow);
+            windows.push({ id: newWindowId, type, title, element: newWindow, maximized: false, minimized: false });
+            zOrder.push(newWindowId);
+            focusWindow(newWindowId);
+            renderContent(newWindowId, type);
+            setupWindowControls(newWindowId);
+            updateTaskbar();
+        }
+
+        // Cập nhật nội dung cửa sổ
+        function renderContent(id, type) {
+            const win = windows.find(w => w.id === id);
+            if (!win) return;
+            const contentDiv = win.element.querySelector('.window-content');
+
+            let contentHTML = '';
+            switch (type) {
+                case "Terminal":
+                    contentHTML = `
+                        <div class="p-4 text-sm h-full flex flex-col">
+                            <pre id="terminal-output" class="flex-1 overflow-auto text-sm font-mono"></pre>
+                            <div class="flex items-center mt-2">
+                                <span class="text-green-400 font-bold">$</span>
+                                <input id="terminal-input" type="text" class="flex-1 ml-2 bg-transparent outline-none border-none p-1 font-mono" placeholder="${t('terminal_placeholder')}">
+                            </div>
+                        </div>
+                    `;
+                    contentDiv.innerHTML = contentHTML;
+                    setupTerminal(id);
+                    break;
+                case "Notes":
+                    contentHTML = `
+                        <div class="p-4 h-full flex flex-col">
+                            <textarea id="notes-content" class="flex-1 w-full bg-transparent outline-none rounded p-2" placeholder="${t('notes_placeholder')}"></textarea>
+                        </div>
+                    `;
+                    contentDiv.innerHTML = contentHTML;
+                    setupNotes(id);
+                    break;
+                case "Calculator":
+                    contentHTML = `
+                        <div class="p-4 h-full flex flex-col">
+                            <input id="calc-display" type="text" class="w-full text-right text-3xl font-light p-2 rounded bg-white/10 outline-none" value="${t('calc_display_placeholder')}" disabled>
+                            <div class="grid grid-cols-4 gap-3 mt-4 flex-1">
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition col-span-2">C</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">÷</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">×</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">7</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">8</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">9</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">-</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">4</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">5</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">6</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">+</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">1</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">2</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">3</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition row-span-2">=</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition col-span-2">0</button>
+                                <button class="calc-btn frosted-glass p-3 rounded-xl hover:bg-white/30 transition">.</button>
+                            </div>
+                        </div>
+                    `;
+                    contentDiv.innerHTML = contentHTML;
+                    setupCalculator(id);
+                    break;
+                case "Settings":
+                    contentHTML = `
+                        <div class="p-4 space-y-6">
+                            <!-- Theme Section -->
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <div class="font-medium" data-translate-key="settings_theme">Chủ đề</div>
+                                    <div class="text-xs opacity-70" data-translate-key="settings_theme_desc">Sáng / Tối</div>
+                                </div>
+                                <button id="theme-toggle" class="px-4 py-2 rounded-full frosted-glass flex items-center gap-2 hover:bg-white/30 transition">
+                                    <i class="fa-solid fa-sun"></i>
+                                    <span data-translate-key="settings_theme_light">Sáng</span>
+                                </button>
+                            </div>
+
+                            <!-- Language Section -->
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <div class="font-medium" data-translate-key="settings_language">Ngôn ngữ</div>
+                                    <div class="text-xs opacity-70">English / Tiếng Việt</div>
+                                </div>
+                                <select id="language-select" class="rounded-full px-4 py-2 frosted-glass text-sm">
+                                    <option value="vi">Tiếng Việt</option>
+                                    <option value="en">English</option>
+                                </select>
+                            </div>
+
+                            <!-- Gradient Wallpaper Section -->
+                            <div>
+                                <div class="font-medium mb-2" data-translate-key="settings_wallpaper">Hình nền</div>
+                                <div class="text-xs opacity-70 mb-4" data-translate-key="settings_wallpaper_desc">Chọn một màu hoặc gradient</div>
+                                <div class="space-y-4">
+                                    <div>
+                                        <label for="gradient-start-color" class="block text-sm font-medium mb-1" data-translate-key="settings_gradient_start">Màu bắt đầu gradient</label>
+                                        <input type="color" id="gradient-start-color" value="#1f4068" class="w-full h-10 rounded-lg cursor-pointer">
+                                    </div>
+                                    <div>
+                                        <label for="gradient-end-color" class="block text-sm font-medium mb-1" data-translate-key="settings_gradient_end">Màu kết thúc gradient</label>
+                                        <input type="color" id="gradient-end-color" value="#162447" class="w-full h-10 rounded-lg cursor-pointer">
+                                    </div>
+                                    <button id="apply-gradient-btn" class="w-full px-4 py-2 rounded-full frosted-glass hover:bg-white/30 transition" data-translate-key="settings_apply_gradient">Áp dụng Gradient</button>
+                                </div>
+                            </div>
+
+                            <!-- Keyboard Shortcuts Section -->
+                            <div>
+                                <div class="font-medium mb-2" data-translate-key="settings_shortcuts">Phím tắt</div>
+                                <ul class="text-sm space-y-2 opacity-80">
+                                    <li class="flex justify-between items-center">
+                                        <span data-translate-key="settings_shortcuts_close">Đóng cửa sổ</span>
+                                        <div class="font-mono bg-white/10 px-2 py-1 rounded" data-translate-key="settings_shortcuts_key_esc">Esc or Ctrl + W</div>
+                                    </li>
+                                    <li class="flex justify-between items-center">
+                                        <span data-translate-key="settings_shortcuts_minimize">Thu nhỏ cửa sổ</span>
+                                        <div class="font-mono bg-white/10 px-2 py-1 rounded" data-translate-key="settings_shortcuts_key_tab">Tab</div>
+                                    </li>
+                                    <li class="flex justify-between items-center">
+                                        <span data-translate-key="settings_shortcuts_maximize_key">Phóng to/Thu nhỏ cửa sổ</span>
+                                        <div class="font-mono bg-white/10 px-2 py-1 rounded" data-translate-key="settings_shortcuts_key_m">M</div>
+                                    </li>
+                                    <li class="flex justify-between items-center">
+                                        <span data-translate-key="settings_shortcuts_fullscreen">Chế độ toàn màn hình</span>
+                                        <div class="font-mono bg-white/10 px-2 py-1 rounded" data-translate-key="settings_shortcuts_key_f">F</div>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    `;
+                    contentDiv.innerHTML = contentHTML;
+                    setupSettings(id);
+                    break;
+                case "Browser":
+                    contentHTML = `
+                        <div class="p-4 h-full flex flex-col">
+                           <div class="flex items-center gap-2 mb-4">
+                               <input id="browser-url" class="flex-1 rounded px-3 py-2 bg-white/10 outline-none" value="https://webos.demo" />
+                               <button id="browser-go-btn" class="px-3 py-2 rounded frosted-glass hover:bg-white/30" data-translate-key="browser_go">Tới</button>
+                           </div>
+                           <div id="browser-content" class="flex-1 text-sm opacity-80 overflow-auto">
+                               ${t('browser_content_default')}
+                           </div>
+                        </div>
+                    `;
+                    contentDiv.innerHTML = contentHTML;
+                    setupBrowser(id);
+                    break;
+                case "Todo":
+                    contentHTML = `
+                        <div class="p-4 h-full flex flex-col">
+                            <div class="flex gap-2 mb-4">
+                                <input id="todo-input" type="text" class="flex-1 rounded-full px-4 py-2 bg-white/10 outline-none" placeholder="${t('todo_add_placeholder')}">
+                                <button id="todo-add-btn" class="px-4 py-2 rounded-full frosted-glass hover:bg-white/30 transition" data-translate-key="todo_add_button">Thêm</button>
+                            </div>
+                            <ul id="todo-list" class="flex-1 space-y-2 overflow-y-auto"></ul>
+                        </div>
+                    `;
+                    contentDiv.innerHTML = contentHTML;
+                    setupTodo(id);
+                    break;
+                case "Snake":
+                    contentDiv.innerHTML = `
+                        <div class="p-4 h-full flex flex-col items-center justify-center">
+                            <canvas id="snake-game-canvas" class="frosted-glass rounded-lg" width="400" height="400"></canvas>
+                        </div>
+                    `;
+                    setupSnake(id);
+                    break;
+                default:
+                    contentHTML = `<div class="p-4">App content goes here.</div>`;
+                    contentDiv.innerHTML = contentHTML;
+                    break;
+            }
+        }
+
+        // Setup chức năng của từng app
+        function setupTerminal(id) {
+            const win = windows.find(w => w.id === id);
+            const output = win.element.querySelector('#terminal-output');
+            const input = win.element.querySelector('#terminal-input');
+
+            // Virtual file system for `ls` command
+            const fileSystem = [
+                "desktop/", "documents/", "downloads/", "music/", "videos/",
+                "welcome.txt", "readme.md",
+            ];
+
+            function print(text) {
+                output.textContent += `\n$ ${text}`;
+                output.scrollTop = output.scrollHeight;
+            }
+
+            output.textContent = t('terminal_welcome');
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    const fullCommand = input.value.trim();
+                    const parts = fullCommand.split(' ');
+                    const command = parts[0].toLowerCase();
+                    const args = parts.slice(1).join(' ');
+
+                    print(fullCommand);
+                    input.value = '';
+
+                    switch (command) {
+                        case 'help':
+                            print(t('terminal_cmd_help_desc'));
+                            break;
+                        case 'date':
+                            print(t('terminal_cmd_date_desc'));
+                            print(new Date().toLocaleString());
+                            break;
+                        case 'clear':
+                            output.textContent = "";
+                            break;
+                        case 'whoami':
+                            print(t('terminal_cmd_whoami_desc'));
+                            print('guest@webos');
+                            break;
+                        case 'ls':
+                        case 'dir':
+                            print(t('terminal_cmd_ls_desc'));
+                            print(fileSystem.join('\t'));
+                            break;
+                        case 'echo':
+                            print(t('terminal_cmd_echo_desc'));
+                            print(args);
+                            break;
+                        default:
+                            print(`${t('terminal_cmd_notfound')}${command}`);
+                            break;
+                    }
+                }
+            });
+        }
+
+        function setupNotes(id) {
+            const win = windows.find(w => w.id === id);
+            const textarea = win.element.querySelector('#notes-content');
+
+            const savedContent = localStorage.getItem('notes-content');
+            if (savedContent) {
+                textarea.value = savedContent;
+            }
+
+            textarea.addEventListener('input', () => {
+                localStorage.setItem('notes-content', textarea.value);
+            });
+        }
+
+        function setupCalculator(id) {
+            const win = windows.find(w => w.id === id);
+            const display = win.element.querySelector('#calc-display');
+            const buttons = win.element.querySelectorAll('.calc-btn');
+
+            let expression = '0';
+
+            buttons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const value = button.textContent;
+
+                    if (value === 'C') {
+                        expression = '0';
+                    } else if (value === '=') {
+                        try {
+                            let safeExpression = expression.replace(/×/g, '*').replace(/÷/g, '/');
+                            let result = eval(safeExpression);
+                            if (Number.isFinite(result)) {
+                                expression = String(result);
+                            } else {
+                                expression = 'Error';
+                            }
+                        } catch {
+                            expression = 'Error';
+                        }
+                    } else {
+                        if (expression === '0' || expression === 'Error') {
+                            expression = value;
+                        } else {
+                            expression += value;
+                        }
+                    }
+                    display.value = expression;
+                });
+            });
+        }
+
+        function setupTodo(id) {
+            const win = windows.find(w => w.id === id);
+            const input = win.element.querySelector('#todo-input');
+            const addButton = win.element.querySelector('#todo-add-btn');
+            const list = win.element.querySelector('#todo-list');
+
+            let tasks = JSON.parse(localStorage.getItem('todo-tasks') || '[]');
+
+            function renderTasks() {
+                list.innerHTML = '';
+                if (tasks.length === 0) {
+                    list.innerHTML = `<li class="text-center opacity-50 p-4">${t('todo_placeholder')}</li>`;
+                    return;
+                }
+                tasks.forEach((task, index) => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center gap-2 p-3 rounded-xl frosted-glass transition-all';
+                    li.innerHTML = `
+                        <input type="checkbox" class="form-checkbox h-5 w-5 rounded-full text-blue-600 cursor-pointer" ${task.completed ? 'checked' : ''}>
+                        <span class="flex-1 ${task.completed ? 'line-through opacity-50' : ''}">${task.text}</span>
+                        <button class="remove-btn text-red-500 hover:text-red-700 transition"><i class="fa-solid fa-trash-can"></i></button>
+                    `;
+                    li.querySelector('input[type="checkbox"]').addEventListener('change', () => {
+                        tasks[index].completed = !tasks[index].completed;
+                        saveTasks();
+                        renderTasks();
+                    });
+                    li.querySelector('.remove-btn').addEventListener('click', () => {
+                        tasks.splice(index, 1);
+                        saveTasks();
+                        renderTasks();
+                    });
+                    list.appendChild(li);
+                });
+            }
+
+            function saveTasks() {
+                localStorage.setItem('todo-tasks', JSON.stringify(tasks));
+            }
+
+            addButton.addEventListener('click', () => {
+                const text = input.value.trim();
+                if (text) {
+                    tasks.push({ text, completed: false });
+                    input.value = '';
+                    saveTasks();
+                    renderTasks();
+                    pushNotification(`${text} - ${t('todo_add_button')}`, t('app_todo_title'));
+                }
+            });
+
+            renderTasks();
+        }
+
+        function setupSettings(id) {
+            const win = windows.find(w => w.id === id);
+            const themeToggleBtn = win.element.querySelector('#theme-toggle');
+            const languageSelect = win.element.querySelector('#language-select');
+
+            // Toggle chủ đề
+            const isLightTheme = localStorage.getItem('theme') === 'light';
+            if (isLightTheme) {
+                body.classList.add('light-theme');
+            }
+            updateThemeButtonText();
+
+            function updateThemeButtonText() {
+                const textKey = body.classList.contains('light-theme') ? 'settings_theme_dark' : 'settings_theme_light';
+                const icon = body.classList.contains('light-theme') ? 'fa-moon' : 'fa-sun';
+                themeToggleBtn.innerHTML = `<i class="fa-solid ${icon}"></i> <span data-translate-key="${textKey}">${t(textKey)}</span>`;
+            }
+
+            themeToggleBtn.addEventListener('click', () => {
+                body.classList.toggle('light-theme');
+                const currentTheme = body.classList.contains('light-theme') ? 'light' : 'dark';
+                localStorage.setItem('theme', currentTheme);
+                updateThemeButtonText();
+            });
+
+            // Chọn ngôn ngữ
+            languageSelect.value = currentLanguage;
+            languageSelect.addEventListener('change', (e) => {
+                currentLanguage = e.target.value;
+                localStorage.setItem('language', currentLanguage);
+                translateUI();
+                updateThemeButtonText();
+            });
+
+            // Gradient Wallpaper
+            const startColorInput = win.element.querySelector('#gradient-start-color');
+            const endColorInput = win.element.querySelector('#gradient-end-color');
+            const applyGradientBtn = win.element.querySelector('#apply-gradient-btn');
+
+            const savedGradientStart = localStorage.getItem('gradient-start-color');
+            const savedGradientEnd = localStorage.getItem('gradient-end-color');
+
+            if (savedGradientStart) {
+                startColorInput.value = savedGradientStart;
+                document.documentElement.style.setProperty('--wallpaper-start-color', savedGradientStart);
+            }
+            if (savedGradientEnd) {
+                endColorInput.value = savedGradientEnd;
+                document.documentElement.style.setProperty('--wallpaper-end-color', savedGradientEnd);
+            }
+
+            applyGradientBtn.addEventListener('click', () => {
+                const startColor = startColorInput.value;
+                const endColor = endColorInput.value;
+                document.documentElement.style.setProperty('--wallpaper-start-color', startColor);
+                document.documentElement.style.setProperty('--wallpaper-end-color', endColor);
+                localStorage.setItem('gradient-start-color', startColor);
+                localStorage.setItem('gradient-end-color', endColor);
+            });
+        }
+
+        function setupBrowser(id) {
+            const win = windows.find(w => w.id === id);
+            const urlInput = win.element.querySelector('#browser-url');
+            const goButton = win.element.querySelector('#browser-go-btn');
+            const titleElement = win.element.querySelector('[data-title-text]');
+            const contentDiv = win.element.querySelector('#browser-content');
+
+            function navigate() {
+                const url = urlInput.value;
+                titleElement.textContent = url;
+                contentDiv.innerHTML = `Đang tải nội dung từ <strong>${url}</strong>...`;
+                setTimeout(() => {
+                    contentDiv.innerHTML = `Nội dung giả lập của trang <strong>${url}</strong>.`;
+                }, 1000);
+            }
+
+            goButton.addEventListener('click', navigate);
+            urlInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    navigate();
+                }
+            });
+        }
+
+        function setupSnake(id) {
+            const win = windows.find(w => w.id === id);
+            const canvas = win.element.querySelector('#snake-game-canvas');
+            const ctx = canvas.getContext('2d');
+            const gridSize = 20;
+            let snake = [{ x: 10, y: 10 }];
+            let food = {};
+            let dx = 0;
+            let dy = 0;
+            let score = 0;
+            let gameStarted = false;
+            let gameOver = false;
+            let gameLoopInterval = null;
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                // Background
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Draw food
+                ctx.fillStyle = '#ef4444';
+                ctx.shadowColor = '#ef4444';
+                ctx.shadowBlur = 10;
+                ctx.fillRect(food.x * gridSize, food.y * gridSize, gridSize, gridSize);
+
+                // Draw snake
+                ctx.fillStyle = '#22c55e';
+                ctx.shadowColor = '#22c55e';
+                ctx.shadowBlur = 10;
+                snake.forEach(segment => {
+                    ctx.fillRect(segment.x * gridSize, segment.y * gridSize, gridSize, gridSize);
+                });
+
+                ctx.shadowBlur = 0;
+            }
+
+            function update() {
+                if (gameOver || !gameStarted) return;
+
+                const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+
+                // Check for collision with walls or self
+                if (head.x < 0 || head.x >= canvas.width / gridSize || head.y < 0 || head.y >= canvas.height / gridSize || checkCollision(head, snake)) {
+                    endGame();
+                    return;
+                }
+
+                snake.unshift(head);
+
+                // Check for food collision
+                if (head.x === food.x && head.y === food.y) {
+                    score += 10;
+                    createFood();
+                } else {
+                    snake.pop();
+                }
+
+                draw();
+            }
+
+            function createFood() {
+                food = {
+                    x: Math.floor(Math.random() * (canvas.width / gridSize)),
+                    y: Math.floor(Math.random() * (canvas.height / gridSize))
+                };
+            }
+
+            function checkCollision(head, array) {
+                for (let i = 1; i < array.length; i++) {
+                    if (array[i].x === head.x && array[i].y === head.y) return true;
+                }
+                return false;
+            }
+
+            function endGame() {
+                gameOver = true;
+                clearInterval(gameLoopInterval);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = 'white';
+                ctx.textAlign = 'center';
+                ctx.font = '24px "Space Grotesk"';
+                ctx.fillText(t('snake_game_over'), canvas.width / 2, canvas.height / 2 - 20);
+                ctx.font = '20px "Space Grotesk"';
+                ctx.fillText(t('snake_score') + score, canvas.width / 2, canvas.height / 2 + 20);
+            }
+
+            function resetGame() {
+                snake = [{ x: 10, y: 10 }];
+                dx = 0;
+                dy = 0;
+                score = 0;
+                gameStarted = false;
+                gameOver = false;
+                createFood();
+                draw();
+            }
+
+            function handleKeyDown(e) {
+                if (gameOver) {
+                    resetGame();
+                }
+
+                if (!gameStarted) {
+                    const validKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+                    if (validKeys.includes(e.key)) {
+                        gameStarted = true;
+                        gameLoopInterval = setInterval(update, 100);
+                    }
+                }
+
+                const newDirection = e.key;
+                if ((newDirection === 'ArrowUp' && dy === 1) ||
+                    (newDirection === 'ArrowDown' && dy === -1) ||
+                    (newDirection === 'ArrowLeft' && dx === 1) ||
+                    (newDirection === 'ArrowRight' && dx === -1)) {
+                    return;
+                }
+
+                switch (newDirection) {
+                    case 'ArrowUp':
+                        dx = 0; dy = -1;
+                        break;
+                    case 'ArrowDown':
+                        dx = 0; dy = 1;
+                        break;
+                    case 'ArrowLeft':
+                        dx = -1; dy = 0;
+                        break;
+                    case 'ArrowRight':
+                        dx = 1; dy = 0;
+                        break;
+                }
+            }
+            
+            // Initial draw
+            resetGame();
+            ctx.fillStyle = 'white';
+            ctx.textAlign = 'center';
+            ctx.font = '20px "Space Grotesk"';
+            ctx.fillText(t('snake_game_name'), canvas.width / 2, canvas.height / 2 - 40);
+            ctx.font = '16px "Space Grotesk"';
+            ctx.fillText(t('snake_start_info'), canvas.width / 2, canvas.height / 2);
+
+            // Add event listeners and clean up on close
+            win.element.addEventListener('keydown', handleKeyDown);
+            win.element.addEventListener('mousedown', () => win.element.focus());
+            
+            const originalClose = win.element.querySelector('.close').onclick;
+            win.element.querySelector('.close').onclick = (e) => {
+                clearInterval(gameLoopInterval);
+                document.removeEventListener('keydown', handleKeyDown);
+                originalClose(e);
+            };
+        }
+
+        // Setup các nút điều khiển của cửa sổ
+        function setupWindowControls(id) {
+            const win = windows.find(w => w.id === id);
+            if (!win) return;
+            win.element.querySelector('.close').onclick = (e) => { e.stopPropagation(); closeWindow(id); };
+            win.element.querySelector('.minimize').onclick = (e) => { e.stopPropagation(); minimizeWindow(id); };
+            win.element.querySelector('.maximize').onclick = (e) => { e.stopPropagation(); maximizeWindow(id); };
+            win.element.onpointerdown = () => focusWindow(id);
+            win.element.addEventListener('dblclick', (e) => {
+                if (e.target.classList.contains('window-title-bar') || e.target.closest('.window-title-bar')) {
+                    maximizeWindow(id);
+                }
+            });
+
+            const titleBar = win.element.querySelector('.window-title-bar');
+            titleBar.onpointerdown = (e) => startDrag(e, id);
+        }
+
+        // Đóng cửa sổ
+        function closeWindow(id) {
+            const index = windows.findIndex(w => w.id === id);
+            if (index > -1) {
+                windows[index].element.remove();
+                windows.splice(index, 1);
+                zOrder = zOrder.filter(zId => zId !== id);
+                if (activeWindowId === id) {
+                    activeWindowId = zOrder.at(-1) || null;
+                }
+                updateTaskbar();
+            }
+        }
+
+        // Thu nhỏ cửa sổ
+        function minimizeWindow(id) {
+            const win = windows.find(w => w.id === id);
+            if (win) {
+                win.minimized = true;
+                win.element.classList.add('hidden');
+                zOrder = zOrder.filter(zId => zId !== id);
+                activeWindowId = zOrder.at(-1) || null;
+                updateTaskbar();
+            }
+        }
+
+        // Phóng to/Thu nhỏ cửa sổ
+        function maximizeWindow(id) {
+            const win = windows.find(w => w.id === id);
+            if (win) {
+                win.maximized = !win.maximized;
+                if (win.maximized) {
+                    win.element.classList.add('window-maximized');
+                    win.element.style.top = '8px';
+                    win.element.style.left = '8px';
+                    win.element.style.transform = 'none';
+                } else {
+                    win.element.classList.remove('window-maximized');
+                    win.element.style.top = '50%';
+                    win.element.style.left = '50%';
+                    win.element.style.transform = 'translate(-50%, -50%)';
+                }
+            }
+        }
+
+        // Gửi thông báo
+        function pushNotification(msg, appName = 'System') {
+            const notification = document.createElement('div');
+            notification.className = 'px-4 py-2 rounded-xl frosted-glass text-white shadow-lg flex items-center gap-2 fade-in slide-in';
+            notification.innerHTML = `<i class="fa-solid fa-bell"></i> <div><span class="font-bold">${t('notification_title')}</span><br/><span class="text-sm">${t('notification_from_app')} ${appName}: ${msg}</span></div>`;
+            notificationsContainer.prepend(notification); // Add to the top
+            setTimeout(() => {
+                notification.remove();
+            }, 4000);
+        }
+
+        // Xử lý kéo cửa sổ
+        function startDrag(e, id) {
+            e.preventDefault();
+            const win = windows.find(w => w.id === id);
+            if (!win || win.maximized) return;
+
+            const rect = win.element.getBoundingClientRect();
+            const offsetX = e.clientX - rect.left;
+            const offsetY = e.clientY - rect.top;
+
+            win.element.setPointerCapture(e.pointerId);
+
+            win.element.onpointermove = (moveEvent) => {
+                let x = moveEvent.clientX - offsetX;
+                let y = moveEvent.clientY - offsetY;
+                win.element.style.left = `${x}px`;
+                win.element.style.top = `${y}px`;
+                win.element.style.transform = `none`;
+            };
+
+            win.element.onpointerup = () => {
+                win.element.onpointermove = null;
+                win.element.onpointerup = null;
+            };
+        }
+
+        // Cập nhật Taskbar
+        function updateTaskbar() {
+            taskbarApps.innerHTML = '';
+            windows.forEach(win => {
+                const appInfo = appData.find(a => a.name === win.type);
+                const isActive = win.id === activeWindowId;
+                const iconContainer = document.createElement('div');
+                iconContainer.className = `h-8 w-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${isActive ? 'frosted-glass' : 'bg-white/10 hover:bg-white/20'}`;
+                iconContainer.innerHTML = `<i class="fa-solid ${appInfo.icon} text-lg"></i>`;
+                iconContainer.onclick = () => focusWindow(win.id);
+                taskbarApps.appendChild(iconContainer);
+            });
+        }
+
+        // Focus cửa sổ
+        function focusWindow(id) {
+            const win = windows.find(w => w.id === id);
+            if (!win) return;
+
+            win.minimized = false;
+            win.element.classList.remove('hidden');
+
+            zOrder = zOrder.filter(zId => zId !== id);
+            zOrder.push(id);
+            activeWindowId = id;
+
+            zOrder.forEach((zId, index) => {
+                const focusedWin = windows.find(w => w.id === zId);
+                if (focusedWin) {
+                    focusedWin.element.style.zIndex = index + 100;
+                }
+            });
+
+            updateTaskbar();
+            // Focus on interactive elements in the new window
+            const firstInput = win.element.querySelector('input, textarea, button');
+            if (firstInput) {
+                firstInput.focus();
+            }
+        }
+
+        // Xử lý phím tắt
+        document.addEventListener('keydown', (e) => {
+            if (activeWindowId) {
+                if (e.key === 'Escape') {
+                    closeWindow(activeWindowId);
+                }
+                if (e.key === 'Tab') {
+                    e.preventDefault();
+                    minimizeWindow(activeWindowId);
+                }
+                if (e.ctrlKey && e.key === 'w') {
+                    e.preventDefault();
+                    closeWindow(activeWindowId);
+                }
+                if (e.key === 'M' || e.key === 'm') {
+                    maximizeWindow(activeWindowId);
+                }
+            }
+            if (e.key === 'F' || e.key === 'f') {
+                toggleFullscreen();
+            }
+        });
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        window.onload = function() {
+            // Kiểm tra chủ đề đã lưu
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'light') {
+                body.classList.add('light-theme');
+            }
+
+            translateUI();
+            renderDesktopIcons();
+            startClock();
+        }
+    </script>
+</body>
+</html>
